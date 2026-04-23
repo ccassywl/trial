@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hotel Inspector: The Minnan Tour</title>
+    
+    <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" href="logo.png">
+    <link rel="icon" href="logo.png">
+    <meta name="theme-color" content="#2c3e50">
+
+    <style>
+        :root {
+            --primary: #2c3e50;
+            --secondary: #e74c3c;
+            --background: #ecf0f1;
+            --text: #34495e;
+            --success: #27ae60;
+            --highlight: rgba(231, 76, 60, 0.4);
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--background);
+            color: var(--text);
+            margin: 0;
+            padding: 10px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        #game-container {
+            background: white;
+            max-width: 900px;
+            width: 100%;
+            border-radius: 12px;
+            box-shadow: 0 6px 20px rgba(0,0,0,0.15);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+        }
+
+        header {
+            background-color: var(--primary);
+            color: white;
+            padding: 15px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 4px solid var(--secondary);
+        }
+
+        h1 { margin: 0; font-size: 1.2rem; }
+
+        #score-board {
+            background-color: var(--secondary);
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-weight: bold;
+            font-size: 0.9rem;
+            display: none; 
+        }
+
+        .screen {
+            display: none; 
+            flex-direction: column;
+            align-items: center;
+            padding: 40px 20px;
+            text-align: center;
+            min-height: 400px;
+        }
+
+        .screen.active {
+            display: flex;
+        }
+
+        .story-img {
+            max-width: 100%;
+            height: 250px;
+            object-fit: cover;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+            border: 3px solid var(--primary);
+        }
+
+        .story-text {
+            font-size: 1.2rem;
+            line-height: 1.6;
+            max-width: 700px;
+            margin-bottom: 30px;
+        }
+
+        .btn-action {
+            background-color: var(--secondary);
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            border-radius: 30px;
+            cursor: pointer;
+            transition: 0.3s;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.2);
+        }
+
+        .btn-action:hover {
+            background-color: #c0392b;
+            transform: translateY(-2px);
+        }
+
+        #screen-game {
+            padding: 0;
+            width: 100%;
+        }
+
+        #scene-viewport {
+            position: relative;
+            width: 100%;
+            background-color: #000;
+            overflow: hidden;
+            cursor: crosshair;
+            --x: 50px;
+            --y: 50px;
+            --radius: 50px; 
+        }
+
+        #scene-viewport::before {
+            content: "";
+            display: block;
+            padding-top: 56.25%; 
+        }
+
+        .layer {
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background-size: cover;
+            background-position: center;
+        }
+
+        #layer-normal { z-index: 1; }
+        #layer-problem { z-index: 2; } 
+
+        #magnifier-ring {
+            position: absolute;
+            top: var(--y);
+            left: var(--x);
+            width: calc(var(--radius) * 2);
+            height: calc(var(--radius) * 2);
+            border: 4px solid var(--secondary);
+            border-radius: 50%;
+            transform: translate(-50%, -50%); 
+            pointer-events: none;
+            z-index: 3;
+            box-shadow: 0 0 0 4px rgba(255,255,255,0.8), inset 0 0 10px rgba(0,0,0,0.5);
+            display: none; 
+        }
+
+        #found-overlay {
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            z-index: 4;
+            pointer-events: none;
+        }
+
+        .hotspot {
+            position: absolute;
+            cursor: crosshair;
+            border-radius: 8px;
+        }
+
+        .locked-found-box {
+            position: absolute;
+            border: 3px solid var(--secondary);
+            background-color: var(--highlight);
+            border-radius: 8px;
+        }
+
+        .speech-bubble {
+            position: absolute;
+            bottom: 105%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: white;
+            border: 2px solid var(--primary);
+            border-radius: 8px;
+            padding: 5px 10px;
+            color: var(--primary);
+            font-weight: bold;
+            font-size: 0.85rem;
+            white-space: nowrap;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.3);
+            animation: popIn 0.3s forwards;
+            pointer-events: auto;
+        }
+
+        .speech-bubble::after {
+            content: '';
+            position: absolute;
+            top: 100%;
+            left: 50%;
+            margin-left: -6px;
+            border-width: 6px;
+            border-style: solid;
+            border-color: var(--primary) transparent transparent transparent;
+        }
+
+        @keyframes popIn {
+            0% { opacity: 0; transform: translate(-50%, 10px); }
+            100% { opacity: 1; transform: translate(-50%, 0); }
+        }
+
+        #next-room-overlay {
+            display: none;
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.7);
+            z-index: 10;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+        }
+
+        #next-room-overlay h2 { color: white; margin-bottom: 20px; font-size: 2rem;}
+
+        #summary-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 15px;
+            width: 100%;
+            max-width: 800px;
+            margin-bottom: 30px;
+        }
+
+        .summary-card {
+            background: white;
+            border: 2px solid #bdc3c7;
+            border-radius: 8px;
+            padding: 12px;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+        }
+
+        .summary-vocab {
+            font-weight: bold;
+            color: var(--primary);
+            font-size: 1rem;
+            text-align: left;
+            line-height: 1.4;
+        }
+
+        footer {
+            padding: 12px;
+            background-color: #fafafa;
+            border-top: 1px solid #eee;
+            text-align: center;
+            font-size: 0.9rem;
+            color: #7f8c8d;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        <header>
+            <h1>🏨 The Minnan Tour: Hotel Inspector</h1>
+            <div id="score-board">Problems Found: <span id="score">0</span> / <span id="total-score">3</span></div>
+        </header>
+
+        <div id="screen-intro" class="screen active">
+            <img src="Hotel Front Entrance.png" class="story-img" alt="Hotel Front Door">
+            <div class="story-text">
+                <strong>A week ago, our school went on a cultural exchange tour to Minnan (閩南).</strong><br><br>
+                The activities were great, but the hotel we stayed at was a disaster! As the Hotel Inspector, you need to review our memory of the hotel and find all the hidden problems.
+            </div>
+            <button class="btn-action" onclick="nextStage()">Start ➔</button>
+        </div>
+
+        <div id="screen-transition" class="screen">
+            <h2 id="transition-title" style="color: var(--secondary); font-size: 2rem;">Stage Cleared!</h2>
+            <div id="transition-text" class="story-text">...</div>
+            <button class="btn-action" onclick="nextStage()">Continue ➔</button>
+        </div>
+
+        <div id="screen-game" class="screen">
+            <div id="scene-viewport">
+                <div id="layer-normal" class="layer"></div>
+                <div id="layer-problem" class="layer"></div>
+                <div id="magnifier-ring"></div>
+                <div id="found-overlay"></div>
+                <div id="next-room-overlay">
+                    <h2 id="next-room-title">All problems found!</h2>
+                    <button class="btn-action" onclick="nextStage()">Move on ➔</button>
+                </div>
+            </div>
+            <footer>
+                Drag your mouse (or finger) to move the magic spotlight. Click on the hidden problems!
+            </footer>
+        </div>
+
+        <div id="screen-summary" class="screen">
+            <h2 style="color: var(--success); font-size: 2rem;">🎉 Inspection Complete! 🎉</h2>
+            <div class="story-text">
+                We survived the Minnan trip! Here is the visual evidence of all the terrible things we found. Now, use this vocabulary to write our complaint letter to the manager.
+            </div>
+            <div id="summary-grid"></div>
+            <div style="font-style: italic; color: #7f8c8d;">Leave this screen open while you write your worksheet!</div>
+        </div>
+    </div>
+
+    <script>
+        // File extensions corrected based on your instructions!
+        var gameData = {
+            trial: {
+                normalBg: "url('nice bell boy.png')",  
+                problemBg: "url('sad bell boy.png')",  
+                complaints: [
+                    { id: "trial1", top: 35, left: 68, width: 25, height: 60, vocab: "😢 sad bell boy / unhappy" }
+                ],
+                isTrial: true 
+            },
+            reception: {
+                normalBg: "url('lobby normal.png')",   
+                problemBg: "url('lobby.jpg')",         
+                complaints: [
+                    { id: "rec1", top: 38, left: 75, width: 18, height: 35, vocab: "📱 staff playing phone / unprofessional" },
+                    { id: "rec2", top: 15, left: 8, width: 35, height: 70, vocab: "😠 angry guests / long queue" },
+                    { id: "rec3", top: 70, left: 65, width: 20, height: 20, vocab: "☕ spilled coffee / dirty counter" }
+                ]
+            },
+            guestroom: {
+                normalBg: "url('room normal.png')",    
+                problemBg: "url('room.jpg')",          
+                complaints: [
+                    { id: "gr1", top: 35, left: 55, width: 30, height: 30, vocab: "🛏️ large stain / dirty pillow" },
+                    { id: "gr2", top: 62, left: 78, width: 12, height: 12, vocab: "📺 sticky remote / unhygienic" },
+                    { id: "gr3", top: 72, left: 2, width: 28, height: 20, vocab: "🪳 cockroaches / disgusting" } 
+                ]
+            },
+            restaurant: {
+                normalBg: "url('restaurant normal.png')", 
+                problemBg: "url('restaurant.jpg')",       
+                complaints: [
+                    { id: "res1", top: 45, left: 10, width: 50, height: 45, vocab: "🍽️ uncleared table / messy" },
+                    { id: "res2", top: 15, left: 65, width: 15, height: 40, vocab: "🤧 sneezing waiter / unsafe" },
+                    { id: "res3", top: 58, left: 78, width: 15, height: 35, vocab: "🪑 broken chair / dangerous" }
+                ]
+            }
+        };
+
+        var storyFlow = [
+            { type: 'intro' },
+            { type: 'transition', title: 'Have a try!', text: "Before we start the real inspection, let's practice! Find the problem with the Bell Boy." },
+            { type: 'room', id: 'trial' },
+            { type: 'transition', title: 'Stage Cleared!', text: "Great job! Now you know how to use the spotlight. Let's walk into the hotel lobby..." },
+            { type: 'room', id: 'reception' },
+            { type: 'transition', title: 'Stage Cleared!', text: "After dealing with the terrible lobby, we finally got our keys. We thought we could rest, but when we opened our guest room door..." },
+            { type: 'room', id: 'guestroom' },
+            { type: 'transition', title: 'Stage Cleared!', text: "We barely slept because of the bugs. The next morning, we went down to the restaurant hoping for a good breakfast. We were wrong again." },
+            { type: 'room', id: 'restaurant' },
+            { type: 'summary' }
+        ];
+
+        var currentStageIndex = 0;
+        var roomComplaintsFound = 0;
+        var totalComplaintsInRoom = 0;
+        var allFoundProblems = []; 
+
+        function showScreen(screenId) {
+            var screens = document.querySelectorAll('.screen');
+            for (var i = 0; i < screens.length; i++) {
+                screens[i].classList.remove('active');
+            }
+            document.getElementById(screenId).classList.add('active');
+        }
+
+        function nextStage() {
+            currentStageIndex++;
+            var stage = storyFlow[currentStageIndex];
+
+            if (stage.type === 'transition') {
+                document.getElementById('score-board').style.display = 'none';
+                document.getElementById('transition-title').textContent = stage.title; 
+                document.getElementById('transition-text').textContent = stage.text;
+                showScreen('screen-transition');
+            } 
+            else if (stage.type === 'room') {
+                document.getElementById('score-board').style.display = 'block';
+                document.getElementById('score').textContent = "0";
+                renderRoom(stage.id);
+                showScreen('screen-game');
+            }
+            else if (stage.type === 'summary') {
+                document.getElementById('score-board').style.display = 'none';
+                renderSummary();
+                showScreen('screen-summary');
+            }
+        }
+
+        function renderRoom(roomId) {
+            roomComplaintsFound = 0;
+            var roomData = gameData[roomId];
+            totalComplaintsInRoom = roomData.complaints.length;
+            document.getElementById('total-score').textContent = totalComplaintsInRoom;
+            
+            document.getElementById('layer-normal').style.backgroundImage = roomData.normalBg;
+            document.getElementById('layer-problem').style.backgroundImage = roomData.problemBg;
+
+            var problemLayer = document.getElementById('layer-problem');
+            var foundOverlay = document.getElementById('found-overlay');
+            
+            problemLayer.innerHTML = '';
+            foundOverlay.innerHTML = '';
+            document.getElementById('next-room-overlay').style.display = 'none';
+            
+            var rect = viewport.getBoundingClientRect();
+            var radius = rect.width * 0.10;
+            
+            var startX = radius + 20;
+            var startY = radius + 20;
+
+            viewport.style.setProperty('--x', startX + 'px');
+            viewport.style.setProperty('--y', startY + 'px');
+            viewport.style.setProperty('--radius', radius + 'px');
+            
+            problemLayer.style.clipPath = 'circle(' + radius + 'px at ' + startX + 'px ' + startY + 'px)';
+            problemLayer.style.webkitClipPath = 'circle(' + radius + 'px at ' + startX + 'px ' + startY + 'px)';
+            
+            document.getElementById('magnifier-ring').style.display = 'block';
+
+            for (var i = 0; i < roomData.complaints.length; i++) {
+                (function(item) {
+                    var hotspot = document.createElement('div');
+                    hotspot.className = 'hotspot';
+                    hotspot.style.top = item.top + "%";
+                    hotspot.style.left = item.left + "%";
+                    hotspot.style.width = item.width + "%";
+                    hotspot.style.height = item.height + "%";
+
+                    hotspot.onclick = function() {
+                        roomComplaintsFound++;
+                        
+                        if (!roomData.isTrial) {
+                            allFoundProblems.push({
+                                item: item,
+                                bgImage: roomData.problemBg
+                            });
+                        }
+                        
+                        renderFoundItem(item, foundOverlay);
+                        document.getElementById('score').textContent = roomComplaintsFound;
+                        hotspot.parentNode.removeChild(hotspot); 
+
+                        if (roomComplaintsFound === totalComplaintsInRoom) {
+                            setTimeout(function() {
+                                document.getElementById('next-room-title').textContent = "All " + totalComplaintsInRoom + " problem(s) found!";
+                                document.getElementById('next-room-overlay').style.display = 'flex';
+                                document.getElementById('magnifier-ring').style.display = 'none'; 
+                                viewport.style.setProperty('--x', '-1000px'); 
+                                
+                                problemLayer.style.clipPath = 'circle(0px at -1000px -1000px)';
+                                problemLayer.style.webkitClipPath = 'circle(0px at -1000px -1000px)';
+                            }, 500);
+                        }
+                    };
+                    problemLayer.appendChild(hotspot);
+                })(roomData.complaints[i]);
+            }
+        }
+
+        function renderFoundItem(item, overlayLayer) {
+            var box = document.createElement('div');
+            box.className = 'locked-found-box';
+            box.style.top = item.top + "%";
+            box.style.left = item.left + "%";
+            box.style.width = item.width + "%";
+            box.style.height = item.height + "%";
+
+            var bubble = document.createElement('div');
+            bubble.className = 'speech-bubble';
+            bubble.textContent = item.vocab;
+            
+            box.appendChild(bubble);
+            overlayLayer.appendChild(box);
+        }
+
+        function renderSummary() {
+            var grid = document.getElementById('summary-grid');
+            grid.innerHTML = '';
+            
+            for (var i = 0; i < allFoundProblems.length; i++) {
+                var problem = allFoundProblems[i];
+                var item = problem.item;
+                
+                var cx = item.left + (item.width / 2);
+                var cy = item.top + (item.height / 2);
+
+                var posX = Math.round(50 - (cx * 4));
+                var posY = Math.round(50 - (cy * 2.25));
+
+                var card = document.createElement('div');
+                card.className = 'summary-card';
+                
+                var thumb = document.createElement('div');
+                thumb.style.width = '100px';
+                thumb.style.height = '100px';
+                thumb.style.borderRadius = '8px';
+                thumb.style.border = '2px solid #2c3e50';
+                thumb.style.flexShrink = '0';
+                thumb.style.backgroundColor = '#ffb3b3';
+                thumb.style.backgroundImage = problem.bgImage;
+                thumb.style.backgroundSize = '400px 225px';
+                thumb.style.backgroundPosition = posX + 'px ' + posY + 'px';
+                thumb.style.backgroundRepeat = 'no-repeat';
+
+                var vocabDiv = document.createElement('div');
+                vocabDiv.className = 'summary-vocab';
+                vocabDiv.textContent = item.vocab;
+
+                card.appendChild(thumb);
+                card.appendChild(vocabDiv);
+                grid.appendChild(card);
+            }
+        }
+
+        var viewport = document.getElementById('scene-viewport');
+
+        function updateSpotlightPosition(clientX, clientY) {
+            if (roomComplaintsFound === totalComplaintsInRoom) return; 
+
+            var rect = viewport.getBoundingClientRect();
+            var x = clientX - rect.left;
+            var y = clientY - rect.top;
+            
+            x = Math.max(0, Math.min(rect.width, x));
+            y = Math.max(0, Math.min(rect.height, y));
+
+            var radius = rect.width * 0.10;
+
+            viewport.style.setProperty('--x', x + 'px');
+            viewport.style.setProperty('--y', y + 'px');
+            viewport.style.setProperty('--radius', radius + 'px');
+
+            var problemLayer = document.getElementById('layer-problem');
+            problemLayer.style.clipPath = 'circle(' + radius + 'px at ' + x + 'px ' + y + 'px)';
+            problemLayer.style.webkitClipPath = 'circle(' + radius + 'px at ' + x + 'px ' + y + 'px)';
+        }
+
+        viewport.addEventListener('mousemove', function(e) {
+            updateSpotlightPosition(e.clientX, e.clientY);
+        });
+
+        viewport.addEventListener('touchmove', function(e) {
+            e.preventDefault(); 
+            updateSpotlightPosition(e.touches[0].clientX, e.touches[0].clientY);
+        }, { passive: false });
+
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', function() {
+                navigator.serviceWorker.register('./sw.js')
+                .then(function(reg) { console.log('Service Worker Registered!', reg); })
+                .catch(function(err) { console.error('Service Worker Registration Failed!', err); });
+            });
+        }
+    </script>
+</body>
+</html>
